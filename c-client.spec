@@ -66,22 +66,22 @@ This package contains development files for the c-client library.
 
 %prep
 %setup -qn imap-%{version}
-%patch0 -p0 -b .ssl
-%patch1 -p0 -b .linux
-%patch3 -p1 -b .mbox
-%patch4 -p0 -b .redhat
-%patch5 -p0 -b .flock
+%patch 0 -p0 -b .ssl
+%patch 1 -p0 -b .linux
+%patch 3 -p1 -b .mbox
+%patch 4 -p0 -b .redhat
+%patch 5 -p0 -b .flock
 install -m 0644 %{SOURCE7} src/osdep/unix/flock.c
-%patch9 -p1 -b .glibc
+%patch 9 -p1 -b .glibc
 
-%patch12 -p0 -b .overflow
-%patch17 -p0 -b .lock-warning
-%patch21 -p0 -b .shared
-%patch22 -p1 -b .authmd5
-%patch23 -p1 -b .annotate
-%patch24 -p1 -b .hash_reset
-%patch25 -p0 -b .yes
-%patch26 -p1 -b .ossl11~
+%patch 12 -p0 -b .overflow
+%patch 17 -p0 -b .lock-warning
+%patch 21 -p0 -b .shared
+%patch 22 -p1 -b .authmd5
+%patch 23 -p1 -b .annotate
+%patch 24 -p1 -b .hash_reset
+%patch 25 -p0 -b .yes
+%patch 26 -p1 -b .ossl11~
 
 %build
 %serverbuild
