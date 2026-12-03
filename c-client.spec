@@ -84,6 +84,8 @@ install -m 0644 %{SOURCE7} src/osdep/unix/flock.c
 %patch 25 -p0 -b .yes
 %patch 26 -p1 -b .ossl11~
 %patch 27 -p1
+# clang rejects an implicit declaration of utime().
+sed -i '/#include <sys\/stat.h>/a #include <utime.h>' src/osdep/unix/unix.c
 
 %build
 %serverbuild
