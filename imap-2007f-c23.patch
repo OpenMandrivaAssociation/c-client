@@ -221,7 +221,23 @@
  }
 --- a/src/mtest/mtest.c
 +++ b/src/mtest/mtest.c
-@@ -124,7 +124,7 @@
+@@ -81,7 +81,7 @@
+ void header (MAILSTREAM *stream,long msgno);
+ void display_body (BODY *body,char *pfx,long i);
+ void status (MAILSTREAM *stream);
+-void prompt (char *msg,char *txt);
++void prompt (char *msg,char *txt,int size);
+ void smtptest (long debug);
+ 
+ /* Main program - initialization */
+@@ -118,12 +118,12 @@
+   curhst = cpystr (mylocalhost ());
+   puts ("MTest -- C client test program");
+-  if (!*personalname) prompt ("Personal name: ",personalname);
++  if (!*personalname) prompt ("Personal name: ",personalname,MAILTMPLEN);
+ 				/* user wants protocol telemetry? */
+-  prompt ("Debug protocol (y/n)?",tmp);
++  prompt ("Debug protocol (y/n)?",tmp,MAILTMPLEN);
    ucase (tmp);
    debug = (tmp[0] == 'Y') ? T : NIL;
    do {
