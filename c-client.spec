@@ -35,6 +35,8 @@ Patch24:	imap-2004g-hash_reset.diff
 Patch25:	imap-yes.diff
 Patch26:	https://src.fedoraproject.org/rpms/uw-imap/raw/master/f/1006_openssl1.1_autoverify.patch
 Patch27:	imap-2007f-openssl4.patch
+# glibc utime() takes struct utimbuf, scandir() callbacks are const, and gets() is gone.
+Patch28:	imap-2007f-c23.patch
 BuildRequires:	make
 BuildRequires:	pkgconfig(openssl)
 
@@ -84,8 +86,7 @@ install -m 0644 %{SOURCE7} src/osdep/unix/flock.c
 %patch 25 -p0 -b .yes
 %patch 26 -p1 -b .ossl11~
 %patch 27 -p1
-# clang rejects an implicit declaration of utime().
-sed -i '/#include <sys\/stat.h>/a #include <utime.h>' src/osdep/unix/unix.c
+%patch 28 -p1
 
 %build
 %serverbuild

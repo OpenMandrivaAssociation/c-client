@@ -1,0 +1,315 @@
+--- a/src/osdep/unix/os_slx.h
++++ b/src/osdep/unix/os_slx.h
+@@ -49,6 +49,7 @@
+ #include <fcntl.h>
+ #include <syslog.h>
+ #include <sys/file.h>
++#include <utime.h>
+ 
+ 
+ /* Linux gets this wrong */
+@@ -60,6 +61,10 @@
+ int safe_flock (int fd, int op);
+ #define flock safe_flock
+ 
++/* glibc utime() takes struct utimbuf. The mailbox drivers pass time_t[2]. */
++#define utime portable_utime
++int portable_utime (char *file,time_t timep[2]);
++
+ 
+ #include "env_unix.h"
+ #include "fs.h"
+--- a/src/osdep/unix/os_slx.c
++++ b/src/osdep/unix/os_slx.c
+@@ -54,3 +54,4 @@
+ #include "gr_waitp.c"
+ #include "tz_sv4.c"
+ #include "flocklnx.c"
++#include "utime.c"
+--- a/src/osdep/unix/news.c
++++ b/src/osdep/unix/news.c
+@@ -77,8 +77,8 @@
+ long news_delete (MAILSTREAM *stream,char *mailbox);
+ long news_rename (MAILSTREAM *stream,char *old,char *newname);
+ MAILSTREAM *news_open (MAILSTREAM *stream);
+-int news_select (struct direct *name);
+-int news_numsort (const void *d1,const void *d2);
++int news_select (const struct direct *name);
++int news_numsort (const struct direct **d1,const struct direct **d2);
+ void news_close (MAILSTREAM *stream,long options);
+ void news_fast (MAILSTREAM *stream,char *sequence,long flags);
+ void news_flags (MAILSTREAM *stream,char *sequence,long flags);
+@@ -403,10 +403,10 @@
+  * Returns: T to use file name, NIL to skip it
+  */
+ 
+-int news_select (struct direct *name)
++int news_select (const struct direct *name)
+ {
+   char c;
+-  char *s = name->d_name;
++  const char *s = name->d_name;
+   while (c = *s++) if (!isdigit (c)) return NIL;
+   return T;
+ }
+@@ -418,10 +418,9 @@
+  * Returns: negative if d1 < d2, 0 if d1 == d2, postive if d1 > d2
+  */
+ 
+-int news_numsort (const void *d1,const void *d2)
++int news_numsort (const struct direct **d1,const struct direct **d2)
+ {
+-  return atoi ((*(struct direct **) d1)->d_name) -
+-    atoi ((*(struct direct **) d2)->d_name);
++  return atoi ((*d1)->d_name) - atoi ((*d2)->d_name);
+ }
+ 
+ 
+--- a/src/osdep/unix/mh.c
++++ b/src/osdep/unix/mh.c
+@@ -103,8 +103,8 @@
+ 	      long options);
+ long mh_append (MAILSTREAM *stream,char *mailbox,append_t af,void *data);
+ 
+-int mh_select (struct direct *name);
+-int mh_numsort (const void *d1,const void *d2);
++int mh_select (const struct direct *name);
++int mh_numsort (const struct direct **d1,const struct direct **d2);
+ char *mh_file (char *dst,char *name);
+ long mh_canonicalize (char *pattern,char *ref,char *pat);
+ void mh_setdate (char *file,MESSAGECACHE *elt);
+@@ -1194,10 +1194,10 @@
+  * Returns: T to use file name, NIL to skip it
+  */
+ 
+-int mh_select (struct direct *name)
++int mh_select (const struct direct *name)
+ {
+   char c;
+-  char *s = name->d_name;
++  const char *s = name->d_name;
+   while (c = *s++) if (!isdigit (c)) return NIL;
+   return T;
+ }
+@@ -1209,10 +1209,9 @@
+  * Returns: negative if d1 < d2, 0 if d1 == d2, postive if d1 > d2
+  */
+ 
+-int mh_numsort (const void *d1,const void *d2)
++int mh_numsort (const struct direct **d1,const struct direct **d2)
+ {
+-  return atoi ((*(struct direct **) d1)->d_name) -
+-    atoi ((*(struct direct **) d2)->d_name);
++  return atoi ((*d1)->d_name) - atoi ((*d2)->d_name);
+ }
+ 
+ 
+--- a/src/osdep/unix/mx.c
++++ b/src/osdep/unix/mx.c
+@@ -99,8 +99,8 @@
+ long mx_append_msg (MAILSTREAM *stream,char *flags,MESSAGECACHE *elt,
+ 		    STRING *st,SEARCHSET *set);
+ 
+-int mx_select (struct direct *name);
+-int mx_numsort (const void *d1,const void *d2);
++int mx_select (const struct direct *name);
++int mx_numsort (const struct direct **d1,const struct direct **d2);
+ char *mx_file (char *dst,char *name);
+ long mx_lockindex (MAILSTREAM *stream);
+ void mx_unlockindex (MAILSTREAM *stream);
+@@ -1111,10 +1111,10 @@
+  * Returns: T to use file name, NIL to skip it
+  */
+ 
+-int mx_select (struct direct *name)
++int mx_select (const struct direct *name)
+ {
+   char c;
+-  char *s = name->d_name;
++  const char *s = name->d_name;
+   while (c = *s++) if (!isdigit (c)) return NIL;
+   return T;
+ }
+@@ -1126,10 +1126,9 @@
+  * Returns: negative if d1 < d2, 0 if d1 == d2, postive if d1 > d2
+  */
+ 
+-int mx_numsort (const void *d1,const void *d2)
++int mx_numsort (const struct direct **d1,const struct direct **d2)
+ {
+-  return atoi ((*(struct direct **) d1)->d_name) -
+-    atoi ((*(struct direct **) d2)->d_name);
++  return atoi ((*d1)->d_name) - atoi ((*d2)->d_name);
+ }
+ 
+ 
+--- a/src/osdep/unix/mix.c
++++ b/src/osdep/unix/mix.c
+@@ -114,7 +114,7 @@
+ DRIVER *mix_valid (char *name);
+ long mix_isvalid (char *name,char *meta);
+ void *mix_parameters (long function,void *value);
+-long mix_dirfmttest (char *name);
++long mix_dirfmttest (const char *name);
+ void mix_scan (MAILSTREAM *stream,char *ref,char *pat,char *contents);
+ long mix_scan_contents (char *name,char *contents,unsigned long csiz,
+ 			unsigned long fsiz);
+@@ -125,7 +125,7 @@
+ long mix_create (MAILSTREAM *stream,char *mailbox);
+ long mix_delete (MAILSTREAM *stream,char *mailbox);
+ long mix_rename (MAILSTREAM *stream,char *old,char *newname);
+-int mix_rselect (struct direct *name);
++int mix_rselect (const struct direct *name);
+ MAILSTREAM *mix_open (MAILSTREAM *stream);
+ void mix_close (MAILSTREAM *stream,long options);
+ void mix_abort (MAILSTREAM *stream);
+@@ -140,8 +140,8 @@
+ long mix_ping (MAILSTREAM *stream);
+ void mix_check (MAILSTREAM *stream);
+ long mix_expunge (MAILSTREAM *stream,char *sequence,long options);
+-int mix_select (struct direct *name);
+-int mix_msgfsort (const void *d1,const void *d2);
++int mix_select (const struct direct *name);
++int mix_msgfsort (const struct direct **d1,const struct direct **d2);
+ long mix_addset (SEARCHSET **set,unsigned long start,unsigned long size);
+ long mix_burp (MAILSTREAM *stream,MIXBURP *burp,unsigned long *reclaimed);
+ long mix_burp_check (SEARCHSET *set,size_t size,char *file);
+@@ -284,7 +284,7 @@
+  * Returns: T if internal name, NIL otherwise
+  */
+ 
+-long mix_dirfmttest (char *name)
++long mix_dirfmttest (const char *name)
+ {
+ 				/* belongs to MIX if starts with .mix */
+   return strncmp (name,MIXNAME,sizeof (MIXNAME) - 1) ? NIL : LONGT;
+@@ -587,7 +587,7 @@
+  * Returns: T if mix file name, NIL otherwise
+  */
+ 
+-int mix_rselect (struct direct *name)
++int mix_rselect (const struct direct *name)
+ {
+   return mix_dirfmttest (name->d_name);
+ }
+@@ -1146,9 +1146,10 @@
+  * ".mix" with no suffix was used by experimental versions
+  */
+ 
+-int mix_select (struct direct *name)
++int mix_select (const struct direct *name)
+ {
+-  char c,*s;
++  char c;
++  const char *s;
+ 				/* make sure name has prefix */
+   if (mix_dirfmttest (name->d_name)) {
+     for (c = *(s = name->d_name + sizeof (MIXNAME) - 1); c && isxdigit (c);
+@@ -1165,10 +1166,10 @@
+  * Returns: -1 if d1 < d2, 0 if d1 == d2, 1 d1 > d2
+  */
+ 
+-int mix_msgfsort (const void *d1,const void *d2)
++int mix_msgfsort (const struct direct **d1,const struct direct **d2)
+ {
+-  char *n1 = (*(struct direct **) d1)->d_name + sizeof (MIXNAME) - 1;
+-  char *n2 = (*(struct direct **) d2)->d_name + sizeof (MIXNAME) - 1;
++  const char *n1 = (*d1)->d_name + sizeof (MIXNAME) - 1;
++  const char *n2 = (*d2)->d_name + sizeof (MIXNAME) - 1;
+   return compare_ulong (*n1 ? strtoul (n1,NIL,16) : 0,
+ 			*n2 ? strtoul (n2,NIL,16) : 0);
+ }
+--- a/src/mtest/mtest.c
++++ b/src/mtest/mtest.c
+@@ -124,7 +124,7 @@
+   ucase (tmp);
+   debug = (tmp[0] == 'Y') ? T : NIL;
+   do {
+-    prompt ("Mailbox ('?' for help): ",tmp);
++    prompt ("Mailbox ('?' for help): ",tmp,MAILTMPLEN);
+     if (!strcmp (tmp,"?")) {
+       puts ("Enter INBOX, mailbox name, or IMAP mailbox as {host}mailbox");
+       puts ("Known local mailboxes:");
+@@ -162,7 +162,7 @@
+   BODY *body;
+   status (stream);		/* first report message status */
+   while (stream) {
+-    prompt ("MTest>",cmd);	/* prompt user, get command */
++    prompt ("MTest>",cmd,MAILTMPLEN);	/* prompt user, get command */
+ 				/* get argument */
+     if (arg = strchr (cmd,' ')) *arg++ = '\0';
+     switch (*ucase (cmd)) {	/* dispatch based on command */
+@@ -200,7 +200,7 @@
+     case 'A':
+       {
+         char parms[MAILTMPLEN];
+-        prompt("Annotation: ",parms);
++        prompt("Annotation: ",parms,MAILTMPLEN);
+         if (parms) {
+           mail_parameters(stream,SET_ANNOTATION,mm_annotation);
+           STRINGLIST *entries = mail_newstringlist();
+@@ -279,7 +279,7 @@
+       }
+ 				/* get the new mailbox */
+       while (!(stream = mail_open (stream,arg,debug))) {
+-	prompt ("Mailbox: ",arg);
++	prompt ("Mailbox: ",arg,(int) (MAILTMPLEN - (arg - cmd)));
+ 	if (!arg[0]) break;
+       }
+       last = 0;
+@@ -616,10 +616,17 @@
+  *          pointer to input buffer
+  */
+ 
+-void prompt (char *msg,char *txt)
++void prompt (char *msg,char *txt,int size)
+ {
++  char *s;
+   printf ("%s",msg);
+-  gets (txt);
++  if (size < 2 || !fgets (txt,size,stdin)) {
++    if (size > 0) *txt = '\0';
++    return;
++  }
++  s = txt;
++  while (*s && *s != '\n') s++;
++  *s = '\0';
+ }
+ 
+ /* Interfaces to C-client */
+@@ -794,14 +801,14 @@
+   msg->return_path = mail_newaddr ();
+   msg->return_path->mailbox = cpystr (curusr);
+   msg->return_path->host = cpystr (curhst);
+-  prompt ("To: ",line);
++  prompt ("To: ",line,MAILTMPLEN);
+   rfc822_parse_adrlist (&msg->to,line,curhst);
+   if (msg->to) {
+-    prompt ("cc: ",line);
++    prompt ("cc: ",line,MAILTMPLEN);
+     rfc822_parse_adrlist (&msg->cc,line,curhst);
+   }
+   else {
+-    prompt ("Newsgroups: ",line);
++    prompt ("Newsgroups: ",line,MAILTMPLEN);
+     if (*line) msg->newsgroups = cpystr (line);
+     else {
+       mail_free_body (&body);
+@@ -810,12 +817,15 @@
+       return;
+     }
+   }
+-  prompt ("Subject: ",line);
++  prompt ("Subject: ",line,MAILTMPLEN);
+   msg->subject = cpystr (line);
+   puts (" Msg (end with a line with only a '.'):");
+   body->type = TYPETEXT;
+   *text = '\0';
+-  while (gets (line)) {
++  while (fgets (line,MAILTMPLEN,stdin)) {
++    char *s = line;
++    while (*s && *s != '\n') s++;
++    *s = '\0';
+     if (line[0] == '.') {
+       if (line[1] == '\0') break;
+       else strcat (text,".");
