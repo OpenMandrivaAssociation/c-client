@@ -10,10 +10,10 @@
 Summary:	UW-IMAP C-CLIENT library
 Name:		c-client
 Version:	2007f
-Release:	18
+Release:	19
 License:	Apache License
 Group:		System/Servers
-Url:		https://www.washington.edu/imap/
+Url:		https://github.com/uw-imap/imap
 Source0:	ftp://ftp.cac.washington.edu/mail/imap-%{fversion}.tar.gz
 Source7:	flock.c
 Source8:	Makefile.imap
